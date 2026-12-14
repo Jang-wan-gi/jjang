@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학습실 점수 기록 · 장완기학원</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f6f3;--paper:#fff;--ink:#15201a;--muted:#5d6b62;--line:#dfe5e0;--green:#16884A;--red:#E0242E;--soft:#e7f4ec}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 30px}
+h1{font-size:28px;line-height:1.15;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+input,select,button{font:inherit;font-size:16px;min-height:42px;border-radius:10px;border:1px solid var(--line);padding:6px 10px;background:#fff;color:var(--ink)}
+button{background:var(--green);color:#fff;border-color:var(--green);font-weight:700;cursor:pointer;padding:6px 16px}
+button.ghost{background:#fff;color:var(--green)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{font-weight:700;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}.kpi span{color:var(--muted);font-size:13px}
+h2{font-size:18px;margin:4px 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{color:var(--muted);font-weight:700;font-size:13px;cursor:pointer}
+td.w{white-space:normal;max-width:340px;color:var(--muted);font-size:13px}
+.sc{font-weight:800}.hi{color:var(--green)}.lo{color:var(--red)}
+.bar{height:8px;background:var(--soft);border-radius:4px;min-width:60px}.bar i{display:block;height:100%;background:var(--green);border-radius:4px}
+.msg{font-weight:700;margin:8px 0 0}.err{color:var(--red)}
+footer{text-align:center;font-weight:800;color:var(--green);padding:26px 0 6px}footer b{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>학습실 점수 기록</h1>
+<p class="lead">어휘학습실에서 학생이 채점한 시험 점수가 모입니다. 선생님 비밀번호를 넣으면 볼 수 있어요.</p>
+<div class="card" id="login"><form class="row" id="lf"><label for="pw">선생님 비밀번호</label><input id="pw" type="password" autocomplete="current-password" required><button type="submit">기록 보기</button></form><p class="msg" id="lmsg"></p></div>
+<div id="app" hidden>
+ <div class="card"><div class="row">
+  <label for="fr">학습실</label><select id="fr"></select>
+  <label for="fl">과·단원</label><select id="fl"></select>
+  <label for="fn">이름</label><input id="fn" placeholder="이름 검색" style="width:130px">
+  <label for="fd">기간</label><select id="fd"><option value="7">최근 7일</option><option value="30" selected>최근 30일</option><option value="90">최근 90일</option></select>
+  <button type="button" class="ghost" id="rl">새로고침</button><button type="button" class="ghost" id="cp">표 복사(엑셀용)</button>
+ </div><p class="msg" id="amsg"></p></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="card"><h2>학생별 요약</h2><div class="scroll"><table id="sum"></table></div></div>
+ <div class="card"><h2>전체 응시 기록</h2><div class="scroll"><table id="rec"></table></div></div>
+</div>
+<footer>꾸준함이 이깁니다. <b>장완기학원</b> with엠베스트se</footer>
+</div>
+<script>
+{
+const URL='https://qkrovztibgitpcgvwsid.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrcm92enRpYmdpdHBjZ3Z3c2lkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNDI5MDEsImV4cCI6MjExMjgxODkwMX0.IYHrEBPQTuQZ-6XJjNKHmt2nstCmMCFBr2rjlNS5VFw';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rows=[], pw='';
+try{pw=sessionStorage.getItem('tpw')||''}catch(e){}
+const fmt=d=>{const t=new Date(d);const p=n=>String(n).padStart(2,'0');return `${t.getMonth()+1}/${t.getDate()} ${p(t.getHours())}:${p(t.getMinutes())}`};
+async function load(){
+  const days=+$('fd').value, since=new Date(Date.now()-days*864e5).toISOString();
+  $('amsg').textContent='불러오는 중…';
+  try{
+    const r=await fetch(URL+'/rest/v1/rpc/teacher_scores',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({pw,since})});
+    if(!r.ok) throw new Error(r.status);
+    rows=await r.json(); return true;
+  }catch(e){ $('amsg').textContent='기록을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'; return false; }
+}
+function opts(sel,vals,all){const v=sel.value;sel.innerHTML=`<option value="">${all}</option>`+vals.map(x=>`<option>${esc(x)}</option>`).join('');if(vals.includes(v))sel.value=v;}
+function view(){
+  const fr=$('fr').value, fl=$('fl').value, fn=$('fn').value.trim();
+  opts($('fr'),[...new Set(rows.map(r=>r.room))].sort(),'전체');
+  opts($('fl'),[...new Set(rows.filter(r=>!fr||r.room===fr).map(r=>r.lesson))].sort(),'전체');
+  const R=rows.filter(r=>(!fr||r.room===fr)&&(!$('fl').value||r.lesson===$('fl').value)&&(!fn||r.name.includes(fn)));
+  $('amsg').textContent=R.length?'':'조건에 맞는 기록이 없습니다.';
+  const names=[...new Set(R.map(r=>r.name))];
+  const avg=R.length?Math.round(R.reduce((a,r)=>a+r.score,0)/R.length):0;
+  $('kpis').innerHTML=[[R.length,'응시 횟수'],[names.length,'학생 수'],[avg+'점','평균 점수'],[R.filter(r=>r.score>=90).length,'90점 이상']].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  const S=names.map(n=>{const a=R.filter(r=>r.name===n);return{n,c:a.length,avg:Math.round(a.reduce((x,r)=>x+r.score,0)/a.length),max:Math.max(...a.map(r=>r.score)),last:a[0]}}).sort((a,b)=>a.n.localeCompare(b.n,'ko'));
+  $('sum').innerHTML='<thead><tr><th>이름</th><th>응시</th><th>평균</th><th></th><th>최고</th><th>최근 시험</th></tr></thead><tbody>'+S.map(s=>`<tr><td><b>${esc(s.n)}</b></td><td>${s.c}회</td><td class="sc ${s.avg>=80?'hi':s.avg<60?'lo':''}">${s.avg}점</td><td><div class="bar"><i style="width:${s.avg}%"></i></div></td><td>${s.max}점</td><td>${fmt(s.last.created_at)} · ${esc(s.last.lesson)} · ${s.last.score}점</td></tr>`).join('')+'</tbody>';
+  $('rec').innerHTML='<thead><tr><th>날짜</th><th>이름</th><th>학습실</th><th>과·단원</th><th>시험</th><th>점수</th><th>정답</th><th>틀린 단어</th></tr></thead><tbody>'+R.map(r=>`<tr><td>${fmt(r.created_at)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.room)}</td><td>${esc(r.lesson)}</td><td>${esc(r.kind)}</td><td class="sc ${r.score>=80?'hi':r.score<60?'lo':''}">${r.score}점</td><td>${r.correct}/${r.total}</td><td class="w">${esc(r.wrong)}</td></tr>`).join('')+'</tbody>';
+  view.R=R;
+}
+$('lf').onsubmit=async e=>{e.preventDefault();pw=$('pw').value.trim();$('lmsg').textContent='확인 중…';
+  if(!(await load())){$('lmsg').textContent='연결하지 못했습니다.';return;}
+  try{sessionStorage.setItem('tpw',pw)}catch(e){}
+  $('lmsg').textContent=''; $('login').hidden=true; $('app').hidden=false; view();
+  if(!rows.length) $('amsg').textContent='아직 기록이 없거나 비밀번호가 맞지 않습니다.';};
+['fr','fl'].forEach(i=>$(i).onchange=view); $('fn').oninput=view;
+$('fd').onchange=async()=>{await load();view();}; $('rl').onclick=async()=>{await load();view();};
+$('cp').onclick=async()=>{const R=view.R||[];const t=['날짜\t이름\t학습실\t과\t시험\t점수\t정답\t문항\t틀린 단어'].concat(R.map(r=>[new Date(r.created_at).toLocaleString('ko-KR'),r.name,r.room,r.lesson,r.kind,r.score,r.correct,r.total,r.wrong].join('\t'))).join('\n');
+  try{await navigator.clipboard.writeText(t);$('amsg').textContent=`${R.length}줄을 복사했습니다. 엑셀에 붙여 넣으세요.`}catch(e){$('amsg').textContent='복사하지 못했습니다.'}};
+if(pw){ $('pw').value=pw; $('lf').requestSubmit(); }
+}
+</script>
+</body>
+</html>

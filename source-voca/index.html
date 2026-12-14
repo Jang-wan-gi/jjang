@@ -473,6 +473,20 @@ function selfCheck(t, k){
   const n = T.mc.length + T.sa.length;
   const sp = document.getElementById('sprog'); if (sp) sp.textContent = `확인한 문항 ${T.checked.size} / ${n} · 맞힘 ${T.right}`;
 }
+const __ROOM="2026 2&1 SOURCE VOCA";
+const __SB_URL='https://qkrovztibgitpcgvwsid.supabase.co', __SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrcm92enRpYmdpdHBjZ3Z3c2lkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNDI5MDEsImV4cCI6MjExMjgxODkwMX0.IYHrEBPQTuQZ-6XJjNKHmt2nstCmMCFBr2rjlNS5VFw';
+function __saveScore(o, tr){
+  const box = document.createElement('div'); box.className = 'count'; box.style.cssText = 'text-align:center;margin-top:8px;font-weight:700';
+  const host = tr.querySelector('.q') || tr; host.appendChild(box);
+  const nm = (typeof tName === 'string' ? tName : '').trim();
+  if (!nm){ box.style.color = 'var(--bad,#c8453b)'; box.textContent = '이름을 쓰고 채점하면 점수가 선생님께 저장됩니다.'; return; }
+  box.textContent = '점수 저장 중…';
+  const body = Object.assign({ name: nm.slice(0,40), room: __ROOM }, o);
+  body.lesson = String(body.lesson||'').slice(0,120); body.kind = String(body.kind||'').slice(0,40); body.wrong = String(body.wrong||'').slice(0,4000);
+  fetch(__SB_URL + '/rest/v1/study_scores', { method:'POST', headers:{ apikey:__SB_KEY, Authorization:'Bearer '+__SB_KEY, 'Content-Type':'application/json', Prefer:'return=minimal' }, body: JSON.stringify(body) })
+    .then(r => { if (!r.ok) throw 0; box.style.color = 'var(--ok,#2e8b57)'; box.textContent = '✓ 점수가 선생님께 저장되었습니다.'; })
+    .catch(() => { box.style.color = 'var(--bad,#c8453b)'; box.textContent = '점수를 저장하지 못했습니다. 인터넷 연결을 확인하세요.'; });
+}
 function grade(){
   if (T.graded){ test(); window.scrollTo({top:0}); return; }
   const blank = T.mc.filter((q,k) => !main.querySelector(`input[name="m${k}"]:checked`)).length + T.sa.filter((q,k) => !document.getElementById('s'+k).value.trim()).length;
@@ -490,6 +504,7 @@ function grade(){
     <div class="count">${n}문항 중 ${ok}문항 정답 · ${parts.join(' · ')}</div>
     ${wrong.length ? `<div class="miss" style="text-align:center">틀린 단어 ${wrong.length}개: ${wrong.map(w=>`<b style="font-family:var(--f-en)">${esc(w)}</b>`).join(', ')}<br><span class="count">틀린 단어는 ★로 표시했습니다. 단어장에서 ★ 표시만 골라 복습하세요.</span></div>` : '<div class="miss" style="text-align:center">모두 맞혔습니다!</div>'}</div>`;
   document.getElementById('tchk').textContent = '같은 시험지 다시 풀기';
+  __saveScore({ lesson: (unit==='ALL' ? '전체' : (DATA.U.find(u=>u[0]===unit)||['',''])[1]), kind: KIND_NAME[T.kind], score, correct: ok, total: n, wrong: wrong.join(', ') }, tr);
   tr.scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 
