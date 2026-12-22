@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive"><title>서천여고 2학년 학습실</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f2f4ff;color:#151b46;font:16px/1.5 "Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+.box{background:#fff;border:1px solid #dce0f4;border-radius:16px;padding:26px 22px;width:min(92vw,380px);text-align:center}
+h1{font-size:22px;margin:0 0 6px}p{margin:0 0 16px;color:#555c88;font-size:14px}
+input{width:100%;font-size:18px;padding:11px 12px;border:1.5px solid #c9cfee;border-radius:10px;box-sizing:border-box;text-align:center}
+button{margin-top:10px;width:100%;font:700 17px inherit;padding:12px;border:0;border-radius:10px;background:#2f4bff;color:#fff;cursor:pointer}
+label{display:block;margin-top:10px;font-size:14px;color:#555c88}#m{min-height:22px;margin-top:10px;font-weight:700;color:#e0242e;font-size:14px}
+footer{margin-top:22px;font-weight:800;color:#16884A}footer b{color:#E0242E}
+</style></head><body>
+<form class="box" id="f"><h1>서천여고 2학년 학습실</h1><p>선생님께 받은 비밀번호를 입력하세요.</p>
+<input id="pw" type="password" autocomplete="current-password" aria-label="비밀번호" required>
+<label><input type="checkbox" id="rm" style="width:auto"> 이 기기에서 기억하기</label>
+<button type="submit">열기</button><div id="m" role="status"></div></form>
+<footer>꾸준함이 이깁니다. <b>공부혁명학원</b></footer>
+<script>
+{
+const D={s:"XvIDYBdgIOD17EGALKACsA==",i:"gR4+Q1Bg2jYUwNXq",n:250000};
+let data=null;const load=async()=>{if(!data){const r=await fetch("data.bin");if(!r.ok)throw new Error("net");data=await r.arrayBuffer();}return data;};
+const K='enc:'+location.pathname;
+const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function open_(pw){
+  const ct=await load();
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(D.s),iterations:D.n,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(D.i)},key,ct);
+  return new TextDecoder().decode(pt);
+}
+async function go(pw,remember){
+  const m=document.getElementById('m'); m.style.color='#555c88'; m.textContent='여는 중… (처음에는 조금 걸려요)';
+  try{ const html=await open_(pw);
+    try{ if(remember) localStorage.setItem(K,pw); }catch(e){}
+    document.open(); document.write(html); document.close();
+  }catch(e){ m.style.color='#e0242e'; if(!data){m.textContent='파일을 받지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.';}else{m.textContent='비밀번호가 맞지 않습니다.';try{localStorage.removeItem(K)}catch(_){}} }
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();go(document.getElementById('pw').value.trim(),document.getElementById('rm').checked);};
+let saved=null; try{saved=localStorage.getItem(K)}catch(e){}
+if(saved) go(saved,true);
+}
+</script></body></html>
